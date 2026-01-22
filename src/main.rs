@@ -1,9 +1,17 @@
+use std::{hash::Hash, sync::Arc, time::Duration};
+
 use iced::{
     Length::Fill,
-    Task, Theme,
+    Subscription, Task, Theme,
+    futures::SinkExt,
+    stream,
     widget::{button, column, row, scrollable, text},
 };
 use thiserror::Error as ErrorTrait;
+use tokio::sync::{
+    Mutex,
+    mpsc::{self, Receiver},
+};
 use tracing::Instrument;
 
 use crate::lima::{CreateArgs, LimaCtl, VmState};
@@ -31,10 +39,12 @@ enum Message {
     MachineStarted,
     MachineStopped,
     Error(String),
+    Tick,
 }
 
 async fn create_vm(limactl: LimaCtl) -> Message {
     tracing::debug!("creating vm");
+    return Message::MachineCreated;
 
     let args = CreateArgs {};
 
@@ -46,6 +56,7 @@ async fn create_vm(limactl: LimaCtl) -> Message {
 
 async fn start_vm(limactl: LimaCtl) -> Message {
     tracing::debug!("starting vm");
+    return Message::MachineStarted;
     match limactl.start().await.map_err(Error::LimaError) {
         Ok(_) => Message::MachineStarted,
         Err(e) => Message::Error(format!("{e}")),
@@ -54,6 +65,7 @@ async fn start_vm(limactl: LimaCtl) -> Message {
 
 async fn stop_vm(limactl: LimaCtl) -> Message {
     tracing::debug!("stopping vm");
+    return Message::MachineStopped;
     match limactl.stop().await.map_err(Error::LimaError) {
         Ok(_) => Message::MachineStopped,
         Err(e) => Message::Error(format!("{e}")),
@@ -84,6 +96,10 @@ fn update(state: &mut State, message: Message) -> Task<Message> {
         }
         Message::MachineStopped => {
             state.vm_state = VmState::Stopped;
+            Task::none()
+        }
+        Message::Tick => {
+            tracing::debug!("got tick");
             Task::none()
         }
     };
@@ -124,11 +140,55 @@ fn boot() -> State {
     }
 }
 
+struct HashReceiver<T> {
+    rx: Arc<Mutex<Receiver<T>>>,
+}
+
+impl Hash for HashReceiver<()> {
+    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+        state.write(b"abc123");
+    }
+}
+
+fn subscription(state: &State) -> Subscription<Message> {
+    match state.vm_state {
+        VmState::Missing | VmState::Stopped => Subscription::none(),
+        VmState::Running => {
+            tracing::debug!("starting subscription");
+
+            // TODO: connect to the Docker container and stream the logs
+            let (tx, rx) = mpsc::channel::<()>(100);
+            let h = HashReceiver {
+                rx: Arc::new(Mutex::new(rx)),
+            };
+
+            tokio::spawn(async move {
+                loop {
+                    let _ = tx.send(()).await;
+                    tokio::time::sleep(Duration::from_secs(1)).await;
+                }
+            });
+
+            Subscription::run_with(h, |r| {
+                let rx = Arc::clone(&r.rx);
+
+                stream::channel(100, async move |mut output| {
+                    let mut rx = rx.lock().await;
+                    while let Some(_msg) = rx.recv().await {
+                        let _ = output.send(Message::Tick).await;
+                    }
+                })
+            })
+        }
+    }
+}
+
 fn main() -> iced::Result {
     tracing_subscriber::fmt::init();
 
     iced::application(boot, update, view)
         .exit_on_close_request(true)
+        .subscription(subscription)
         .title("LocalStack Desktop")
         .theme(Theme::CatppuccinMocha)
         .run()
