@@ -8,9 +8,12 @@ use iced::{
     widget::{button, column, row, scrollable, text},
 };
 use thiserror::Error as ErrorTrait;
-use tokio::sync::{
-    Mutex,
-    mpsc::{self, Receiver},
+use tokio::{
+    sync::{
+        Mutex,
+        mpsc::{self, Receiver},
+    },
+    task::JoinHandle,
 };
 use tracing::Instrument;
 
@@ -29,6 +32,9 @@ struct State {
     vm_state: VmState,
     limactl: lima::LimaCtl,
     error: Option<String>,
+    tx: mpsc::Sender<()>,
+    join_handle: Option<JoinHandle<()>>,
+    hash_receiver: HashReceiver<()>,
 }
 
 #[derive(Debug, Clone)]
@@ -91,11 +97,27 @@ fn update(state: &mut State, message: Message) -> Task<Message> {
         Message::Stop => Task::future(stop_vm(state.limactl).instrument(span)),
         Message::MachineCreated => Task::future(start_vm(state.limactl).instrument(span)),
         Message::MachineStarted => {
+            let tx = state.tx.clone();
+
+            debug_assert!(state.join_handle.is_none());
+
+            let handle = tokio::spawn(async move {
+                // TODO: stream logs from Docker
+                loop {
+                    let _ = tx.send(()).await;
+                    tokio::time::sleep(Duration::from_secs(1)).await;
+                }
+            });
+
+            state.join_handle = Some(handle);
+
             state.vm_state = VmState::Running;
             Task::none()
         }
         Message::MachineStopped => {
             state.vm_state = VmState::Stopped;
+            // Drop the background logs fetcher
+            let _ = state.join_handle.take();
             Task::none()
         }
         Message::Tick => {
@@ -133,13 +155,23 @@ fn view(state: &State) -> iced::Element<'_, Message> {
 fn boot() -> State {
     let limactl = LimaCtl::default();
     let state = limactl.get_vm_state().expect("could not get vm state");
+    let (tx, rx) = mpsc::channel::<()>(100);
+
+    let h = HashReceiver {
+        rx: Arc::new(Mutex::new(rx)),
+    };
+
     State {
         vm_state: state,
         limactl,
         error: None,
+        tx,
+        hash_receiver: h,
+        join_handle: None,
     }
 }
 
+#[derive(Debug, Clone)]
 struct HashReceiver<T> {
     rx: Arc<Mutex<Receiver<T>>>,
 }
@@ -156,20 +188,9 @@ fn subscription(state: &State) -> Subscription<Message> {
         VmState::Running => {
             tracing::debug!("starting subscription");
 
-            // TODO: connect to the Docker container and stream the logs
-            let (tx, rx) = mpsc::channel::<()>(100);
-            let h = HashReceiver {
-                rx: Arc::new(Mutex::new(rx)),
-            };
-
-            tokio::spawn(async move {
-                loop {
-                    let _ = tx.send(()).await;
-                    tokio::time::sleep(Duration::from_secs(1)).await;
-                }
-            });
-
+            let h = state.hash_receiver.clone();
             Subscription::run_with(h, |r| {
+                tracing::debug!("subscription worker");
                 let rx = Arc::clone(&r.rx);
 
                 stream::channel(100, async move |mut output| {
