@@ -1,6 +1,6 @@
 use iced::{
     Length::Fill,
-    Task, Theme,
+    Subscription, Task, Theme, stream,
     widget::{button, column, row, scrollable, text},
 };
 use thiserror::Error as ErrorTrait;
@@ -35,6 +35,7 @@ enum Message {
 
 async fn create_vm(limactl: LimaCtl) -> Message {
     tracing::debug!("creating vm");
+    return Message::MachineCreated;
 
     let args = CreateArgs {};
 
@@ -46,6 +47,7 @@ async fn create_vm(limactl: LimaCtl) -> Message {
 
 async fn start_vm(limactl: LimaCtl) -> Message {
     tracing::debug!("starting vm");
+    return Message::MachineStarted;
     match limactl.start().await.map_err(Error::LimaError) {
         Ok(_) => Message::MachineStarted,
         Err(e) => Message::Error(format!("{e}")),
@@ -54,6 +56,7 @@ async fn start_vm(limactl: LimaCtl) -> Message {
 
 async fn stop_vm(limactl: LimaCtl) -> Message {
     tracing::debug!("stopping vm");
+    return Message::MachineStopped;
     match limactl.stop().await.map_err(Error::LimaError) {
         Ok(_) => Message::MachineStopped,
         Err(e) => Message::Error(format!("{e}")),
@@ -124,11 +127,32 @@ fn boot() -> State {
     }
 }
 
+fn worker() -> impl iced::futures::Stream<Item = Message> {
+    // TODO: connect to the Docker container and stream the logs
+
+    stream::channel(100, async |mut _output| {
+        // while let Some(_msg) = rx.recv().await {
+        //     let _ = output.send(Message::Tick).await;
+        // }
+        todo!()
+    })
+}
+
+fn subscription(state: &State) -> Subscription<Message> {
+    tracing::debug!("starting subscription");
+
+    match state.vm_state {
+        VmState::Missing | VmState::Stopped => Subscription::none(),
+        VmState::Running => Subscription::run(worker),
+    }
+}
+
 fn main() -> iced::Result {
     tracing_subscriber::fmt::init();
 
     iced::application(boot, update, view)
         .exit_on_close_request(true)
+        .subscription(subscription)
         .title("LocalStack Desktop")
         .theme(Theme::CatppuccinMocha)
         .run()
