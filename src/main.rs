@@ -117,7 +117,9 @@ fn update(state: &mut State, message: Message) -> Task<Message> {
         Message::MachineStopped => {
             state.vm_state = VmState::Stopped;
             // Drop the background logs fetcher
-            let _ = state.join_handle.take();
+            if let Some(handle) = state.join_handle.take() {
+                handle.abort();
+            }
             Task::none()
         }
         Message::Tick => {
