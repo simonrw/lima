@@ -50,8 +50,6 @@ enum Message {
 
 async fn create_vm(limactl: LimaCtl) -> Message {
     tracing::debug!("creating vm");
-    return Message::MachineCreated;
-
     let args = CreateArgs {};
 
     match limactl.create(&args).await.map_err(Error::LimaError) {
@@ -62,7 +60,6 @@ async fn create_vm(limactl: LimaCtl) -> Message {
 
 async fn start_vm(limactl: LimaCtl) -> Message {
     tracing::debug!("starting vm");
-    return Message::MachineStarted;
     match limactl.start().await.map_err(Error::LimaError) {
         Ok(_) => Message::MachineStarted,
         Err(e) => Message::Error(format!("{e}")),
@@ -71,7 +68,6 @@ async fn start_vm(limactl: LimaCtl) -> Message {
 
 async fn stop_vm(limactl: LimaCtl) -> Message {
     tracing::debug!("stopping vm");
-    return Message::MachineStopped;
     match limactl.stop().await.map_err(Error::LimaError) {
         Ok(_) => Message::MachineStopped,
         Err(e) => Message::Error(format!("{e}")),

@@ -1,5 +1,5 @@
 use std::{
-    ffi::OsStr,
+    ffi::{OsStr, OsString},
     io::{Seek, Write},
 };
 
@@ -89,6 +89,8 @@ impl LimaCtl {
 
         let config_path = tfile.path().display();
 
+        tracing::debug!(%config_path, "running create command");
+
         self.run_command([
             "create",
             &format!("--name={VM_NAME}"),
@@ -104,6 +106,16 @@ impl LimaCtl {
         I: IntoIterator<Item = S>,
         S: AsRef<OsStr>,
     {
+        let args = {
+            let mut foo: Vec<OsString> = Vec::new();
+            for arg in args {
+                foo.push(arg.as_ref().to_os_string());
+            }
+            foo
+        };
+
+        tracing::debug!(?args, "running limactl command");
+
         let mut child = tokio::process::Command::new("limactl")
             .args(args)
             .spawn()
