@@ -8,5 +8,16 @@ schema-limayaml.json
 liblima*
 
 # Added by cargo
-
 /target
+Cargo.lock
+
+# IDE files (Rust)
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS files
+.DS_Store
+Thumbs.db

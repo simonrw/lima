@@ -1,0 +1,3 @@
+[tools]
+go = "1.24"
+rust = { version = "beta", components = "rust-src,rust-analyzer" }

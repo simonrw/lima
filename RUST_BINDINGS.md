@@ -4,7 +4,7 @@ This document describes the Rust bindings for the Lima C API.
 
 ## Overview
 
-The `lima-rs` directory contains idiomatic Rust bindings for the Lima C API exported from `exports.go`. These bindings provide a safe, ergonomic interface to Lima functionality for Rust applications.
+The Rust bindings in this repository provide idiomatic Rust bindings for the Lima C API exported from `exports.go`. These bindings provide a safe, ergonomic interface to Lima functionality for Rust applications.
 
 ## Features
 
@@ -18,21 +18,28 @@ The `lima-rs` directory contains idiomatic Rust bindings for the Lima C API expo
 ## Directory Structure
 
 ```
-lima-rs/
-├── Cargo.toml              # Package configuration
+lima/
+├── Cargo.toml              # Rust package configuration
 ├── build.rs                # Build script for linking
-├── Makefile                # Development tasks
-├── README.md               # User documentation
-├── CONTRIBUTING.md         # Contributor guidelines
+├── Makefile                # Development tasks (includes Rust targets)
+├── README.md               # Project README
+├── RUST_BINDINGS.md        # Rust bindings documentation (this file)
+├── CONTRIBUTING.md         # Rust contributor guidelines
+├── TESTING.md              # Rust testing documentation
 ├── src/
 │   ├── lib.rs             # Public API and module docs
 │   ├── sys.rs             # Unsafe FFI bindings
 │   ├── error.rs           # Error types
 │   ├── status.rs          # Status types
 │   └── instance.rs        # Safe Instance wrapper
-└── examples/
-    ├── basic.rs           # Basic usage example
-    └── manage_multiple.rs # Advanced example
+├── examples/
+│   ├── basic.rs           # Basic usage example
+│   └── manage_multiple.rs # Advanced example
+└── tests/
+    ├── common/
+    │   └── mod.rs         # Shared test utilities
+    ├── instance_tests.rs  # Instance API tests
+    └── error_tests.rs     # Error handling tests
 ```
 
 ## Building
@@ -45,12 +52,11 @@ lima-rs/
 make c-archive
 ```
 
-This generates `liblima.a` and `liblima.h` in the Lima root directory.
+This generates `liblima.a` and `liblima.h` in the repository root.
 
 2. Build the Rust bindings:
 
 ```bash
-cd lima-rs
 cargo build
 ```
 
@@ -169,7 +175,7 @@ To use Lima bindings in your Rust project:
 
 ```toml
 [dependencies]
-lima = { path = "../lima-rs" }
+lima = { path = "../lima" }
 ```
 
 2. Import and use:
@@ -220,7 +226,7 @@ Potential additions:
 
 ## Contributing
 
-See `lima-rs/CONTRIBUTING.md` for development guidelines.
+See `CONTRIBUTING.md` for development guidelines.
 
 ## License
 

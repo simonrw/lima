@@ -65,7 +65,6 @@ set_inspect_failure("failing-instance");
 ### All Tests
 
 ```bash
-cd lima-rs
 cargo test
 ```
 
@@ -98,7 +97,7 @@ cargo test --doc
 ## Test Organization
 
 ```
-lima-rs/
+lima/
 ├── src/
 │   ├── lib.rs           # Unit tests for Status
 │   ├── sys_mock.rs      # Mock C API implementation
@@ -272,7 +271,6 @@ For CI pipelines:
 # .github/workflows/test.yml
 - name: Run tests
   run: |
-    cd lima-rs
     cargo test --all-targets
     cargo test --doc
     cargo clippy -- -D warnings

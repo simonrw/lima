@@ -7,13 +7,12 @@ Thank you for your interest in contributing! This document provides guidelines f
 ### Prerequisites
 
 1. Rust toolchain (stable channel recommended)
-2. Lima C library built with `make c-archive` from the parent directory
+2. Lima C library built with `make c-archive`
 3. Basic familiarity with FFI and unsafe Rust
 
 ### Building
 
 ```bash
-cd lima-rs
 cargo build
 ```
 

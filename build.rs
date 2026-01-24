@@ -13,12 +13,12 @@ fn main() {
 
     // Get the directory containing the Lima static library
     let manifest_dir = env::var("CARGO_MANIFEST_DIR").unwrap();
-    let lima_lib_dir = PathBuf::from(&manifest_dir).join("..");
+    let lima_lib_dir = PathBuf::from(&manifest_dir);
     let lib_path = lima_lib_dir.join("liblima.a");
 
     // Check if the library exists before trying to link
     if !lib_path.exists() {
-        println!("cargo:warning=liblima.a not found. Run 'make c-archive' in the Lima root directory.");
+        println!("cargo:warning=liblima.a not found. Run 'make c-archive' in the repository root.");
         println!("cargo:warning=For testing without the C library, tests will use the mock implementation.");
         // Don't fail the build - tests will use mock automatically
         return;
@@ -47,14 +47,14 @@ fn main() {
     }
 
     // Tell cargo to rerun this build script if the library changes
-    println!("cargo:rerun-if-changed=../liblima.a");
-    println!("cargo:rerun-if-changed=../liblima.h");
+    println!("cargo:rerun-if-changed=liblima.a");
+    println!("cargo:rerun-if-changed=liblima.h");
 
     // Optional: Use bindgen to generate bindings from the .h file
     // Uncomment this section if you want to auto-generate bindings from the header
     /*
     let bindings = bindgen::Builder::default()
-        .header("../liblima.h")
+        .header("liblima.h")
         .parse_callbacks(Box::new(bindgen::CargoCallbacks::new()))
         .generate()
         .expect("Unable to generate bindings");

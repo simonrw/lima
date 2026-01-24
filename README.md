@@ -1,105 +1,279 @@
-[[🌎**Web site**]](https://lima-vm.io/)
-[[📖**Documentation**]](https://lima-vm.io/docs/)
-[[👤**Slack (`#lima`)**]](https://slack.cncf.io)
+# Lima Rust Bindings
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="website/static/images/logo-dark.svg">
-  <img alt="Shows a stylized 'Lima' text in bold, modern font" src="website/static/images/logo.svg" width=400 />
-</picture>
+Safe, idiomatic Rust bindings for [Lima](https://github.com/lima-vm/lima) - Linux virtual machines on macOS with automatic file sharing and port forwarding.
 
-# Lima: Linux Machines
+## Features
 
-[![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/lima-vm/lima)
-[![OpenSSF Best Practices](https://www.bestpractices.dev/projects/6505/badge)](https://www.bestpractices.dev/projects/6505)
-[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/lima-vm/lima/badge)](https://scorecard.dev/viewer/?uri=github.com/lima-vm/lima)
+- **Type-safe API**: Wraps the C API with Rust's type system for compile-time safety
+- **Automatic memory management**: RAII pattern ensures resources are properly freed
+- **Comprehensive error handling**: All errors are captured in typed `Result` types
+- **Thread-safe**: `Send` + `Sync` implementations for safe concurrent usage
+- **Well-documented**: Extensive documentation with examples
+- **Zero-cost abstractions**: No runtime overhead compared to C API
 
-[Lima](https://lima-vm.io/) launches Linux virtual machines with automatic file sharing and port forwarding (similar to WSL2).
+## Prerequisites
 
-The original goal of Lima was to promote [containerd](https://containerd.io) including [nerdctl (contaiNERD ctl)](https://github.com/containerd/nerdctl)
-to Mac users, but Lima can be used for non-container applications as well.
+Before using these bindings, you need to build the Lima C static library:
 
-Lima also supports other container engines (Docker, Podman, Kubernetes, etc.) and non-macOS hosts (Linux, NetBSD, etc.).
-
-## Getting started
-Set up (Homebrew):
 ```bash
-brew install lima
-limactl start
+make c-archive
 ```
 
-To run Linux commands:
+This will generate `liblima.a` and `liblima.h` in the repository root.
+
+## Building
+
+Build the Rust bindings:
+
 ```bash
-lima uname -a
+cargo build
 ```
 
-To run containers with containerd:
+To run the examples:
+
 ```bash
-lima nerdctl run --rm hello-world
+cargo run --example basic
 ```
 
-To run containers with Docker:
-```bash
-limactl start template://docker
-export DOCKER_HOST=$(limactl list docker --format 'unix://{{.Dir}}/sock/docker.sock')
-docker run --rm hello-world
+## Usage
+
+Add this to your `Cargo.toml`:
+
+```toml
+[dependencies]
+lima = { path = "../lima" }
 ```
 
-To run containers with Kubernetes:
-```bash
-limactl start template://k8s
-export KUBECONFIG=$(limactl list k8s --format 'unix://{{.Dir}}/copied-from-guest/kubeconfig.yaml')
-kubectl apply -f ...
+### Quick Example
+
+```rust
+use lima::{Instance, Result};
+
+fn main() -> Result<()> {
+    // List all instances
+    let instances = Instance::list()?;
+    println!("Found {} instances", instances.len());
+
+    // Open an existing instance
+    let instance = Instance::inspect("default")?;
+
+    // Start the instance
+    instance.start()?;
+
+    // Check status
+    println!("Status: {}", instance.status());
+
+    // Get detailed information
+    let info = instance.info()?;
+    println!("CPUs: {}, Memory: {} GB",
+        info.cpus,
+        info.memory / 1_073_741_824
+    );
+
+    // Stop gracefully
+    instance.stop(false)?;
+
+    Ok(())
+}
 ```
 
-See <https://lima-vm.io/docs/> for the further information.
+## API Overview
+
+### Creating Instances
+
+```rust
+// Create from a template
+let instance = Instance::from_template("default")?;
+
+// Create with custom configuration
+let config = br#"{"cpus": 4, "memory": "4GiB"}"#;
+let instance = Instance::new("my-vm", config)?;
+```
+
+### Managing Instance Lifecycle
+
+```rust
+let instance = Instance::inspect("my-vm")?;
+
+// Start the instance
+instance.start()?;
+
+// Stop gracefully
+instance.stop(false)?;
+
+// Force stop
+instance.stop(true)?;
+
+// Refresh status
+instance.refresh()?;
+```
+
+### Querying Instance Information
+
+```rust
+let instance = Instance::inspect("my-vm")?;
+
+// Get status
+let status = instance.status();
+println!("Running: {}", status.is_running());
+
+// Get basic info
+let name = instance.name()?;
+let ssh_port = instance.ssh_port();
+
+// Get detailed info
+let info = instance.info()?;
+println!("CPUs: {}", info.cpus);
+println!("Memory: {} bytes", info.memory);
+println!("Disk: {} bytes", info.disk);
+```
+
+### Listing Instances
+
+```rust
+let instances = Instance::list()?;
+for name in instances {
+    println!("Instance: {}", name);
+}
+```
+
+## Error Handling
+
+All fallible operations return `Result<T, Error>`:
+
+```rust
+use lima::{Instance, Error};
+
+match Instance::inspect("nonexistent") {
+    Ok(instance) => {
+        println!("Found instance");
+    }
+    Err(Error::NotFound(msg)) => {
+        println!("Not found: {}", msg);
+    }
+    Err(e) => {
+        eprintln!("Error: {}", e);
+    }
+}
+```
+
+### Error Types
+
+- `InvalidHandle` - Invalid instance handle
+- `FailedToCreate(String)` - Failed to create instance
+- `NotFound(String)` - Instance not found
+- `StartFailed(String)` - Failed to start instance
+- `StopFailed(String)` - Failed to stop instance
+- `InvalidName(String)` - Invalid instance name
+- `Internal(String)` - Internal Lima error
+- `Unknown(i32)` - Unknown error code
+
+## Status Types
+
+The `Status` enum represents the instance state:
+
+- `Unknown` - Status is unknown
+- `Uninitialized` - Not yet initialized
+- `Installing` - Currently being installed
+- `Broken` - In a broken state
+- `Stopped` - Stopped
+- `Running` - Running
+
+Helper methods:
+- `is_running()` - Returns true if running
+- `is_stopped()` - Returns true if stopped
+- `is_healthy()` - Returns true if running or stopped
+- `is_unhealthy()` - Returns true if broken or unknown
+
+## Thread Safety
+
+`Instance` is both `Send` and `Sync`, allowing safe usage across threads:
+
+```rust
+use std::thread;
+
+let instance = Instance::inspect("my-vm")?;
+
+// Clone the instance for use in another thread
+let instance_clone = Instance::inspect("my-vm")?;
+thread::spawn(move || {
+    println!("Status: {}", instance_clone.status());
+});
+
+println!("SSH Port: {}", instance.ssh_port());
+```
+
+The underlying C API uses mutexes for thread safety.
+
+## Memory Management
+
+All memory is automatically managed:
+
+- Instance handles are freed when `Instance` is dropped
+- C strings are properly allocated and freed
+- No manual cleanup required
+
+The Rust bindings ensure:
+- No memory leaks
+- No use-after-free bugs
+- No double-free errors
+
+## Architecture
+
+The bindings are organized into several modules:
+
+- `sys` - Unsafe FFI bindings to C API
+- `error` - Error types and conversion
+- `status` - Status enum and helpers
+- `instance` - Safe wrapper around Lima instances
+- `lib` - Public API re-exports
+
+## Safety
+
+The safe API (in `instance.rs`) carefully wraps the unsafe C API:
+
+1. **Null pointer checks**: All C pointers are checked before dereferencing
+2. **Error handling**: All error codes are converted to typed Rust errors
+3. **Memory safety**: RAII ensures proper cleanup
+4. **String safety**: C strings are converted to Rust strings with UTF-8 validation
+
+The `sys` module contains the raw FFI bindings and is marked `unsafe`. All unsafe code is carefully reviewed and wrapped in safe abstractions.
+
+## Development
+
+### Running Tests
+
+```bash
+cargo test
+```
+
+### Building Documentation
+
+```bash
+cargo doc --open
+```
+
+### Linting
+
+```bash
+cargo clippy
+```
+
+## License
+
+Apache-2.0 (same as Lima)
 
 ## Contributing
 
-We welcome contributions! Please see our [Contributing Guide](https://lima-vm.io/docs/community/contributing/) for details on:
+Contributions are welcome! Please ensure:
 
-- **Developer Certificate of Origin (DCO)**: All commits must be signed off with `git commit -s`
-- Code licensing and pull request guidelines
-- Testing requirements
+1. All public APIs are documented
+2. Examples demonstrate new features
+3. Tests pass
+4. Code is formatted with `cargo fmt`
+5. No clippy warnings
 
-## Community
-### Adopters
+## See Also
 
-Container environments:
-- [Rancher Desktop](https://rancherdesktop.io/): Kubernetes and container management to the desktop
-- [Colima](https://github.com/abiosoft/colima): Docker (and Kubernetes) on macOS with minimal setup
-- [Finch](https://github.com/runfinch/finch): Finch is a command line client for local container development
-- [Podman Desktop](https://podman-desktop.io/): Podman Desktop GUI has a plug-in for Lima virtual machines
-
-GUI:
-- [Lima xbar plugin](https://github.com/unixorn/lima-xbar-plugin): [xbar](https://xbarapp.com/) plugin to start/stop VMs from the menu bar and see their running status.
-- [lima-gui](https://github.com/afbjorklund/lima-gui): Qt GUI for Lima
-
-### Communication channels
-<!-- Duplicated from https://lima-vm.io/docs/community/ -->
-- [GitHub Discussions](https://github.com/lima-vm/lima/discussions)
-- `#lima` channel in the CNCF Slack
-  - New account: <https://slack.cncf.io/>
-  - Login: <https://cloud-native.slack.com/>
-- Zoom meetings (tentatively monthly)
-  - Meeting notes & agenda proposals: https://github.com/lima-vm/lima/discussions/categories/meetings
-  - Calendar: https://zoom-lfx.platform.linuxfoundation.org/meetings/lima
-
-### Social media accounts
-
-Follow us for project updates, release announcements, and community news:
-
-- https://x.com/@TheLimaProject
-- https://mastodon.social/@TheLimaProject
-
-### Code of Conduct
-Lima follows the [CNCF Code of Conduct](https://github.com/cncf/foundation/blob/main/code-of-conduct.md).
-
-- - -
-**We are a [Cloud Native Computing Foundation](https://cncf.io/) incubating project.**
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://www.cncf.io/wp-content/uploads/2022/07/cncf-white-logo.svg">
-  <img src="https://www.cncf.io/wp-content/uploads/2022/07/cncf-color-bg.svg" width=300 />
-</picture>
-
-The Linux Foundation® (TLF) has registered trademarks and uses trademarks. For a list of TLF trademarks, see [Trademark Usage](https://www.linuxfoundation.org/legal/trademark-usage).
+- [Lima GitHub Repository](https://github.com/lima-vm/lima)
+- [Lima Documentation](https://lima-vm.io/)
