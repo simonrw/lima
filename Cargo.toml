@@ -23,7 +23,7 @@ tempfile = "3.13"
 
 [features]
 # Default: use mock implementation (for development and testing without C library)
-default = []
+default = ["c-library"]
 # Link to real C library (requires liblima.a to be built with 'make c-archive')
 c-library = []
 
