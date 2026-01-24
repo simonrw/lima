@@ -101,6 +101,14 @@
 mod error;
 mod instance;
 mod status;
+
+// Use real FFI implementation when c-library feature is enabled
+#[cfg(feature = "c-library")]
+mod sys;
+
+// Use mock implementation by default (for development and testing)
+#[cfg(not(feature = "c-library"))]
+#[path = "sys_mock.rs"]
 mod sys;
 
 // Re-export public API

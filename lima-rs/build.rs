@@ -2,9 +2,27 @@ use std::env;
 use std::path::PathBuf;
 
 fn main() {
+    // Only link to C library when c-library feature is enabled
+    let use_c_library = env::var("CARGO_FEATURE_C_LIBRARY").is_ok();
+
+    if !use_c_library {
+        println!("cargo:warning=Using mock Lima implementation (no C library required)");
+        println!("cargo:warning=To use the real C library, build with: cargo build --features c-library");
+        return;
+    }
+
     // Get the directory containing the Lima static library
     let manifest_dir = env::var("CARGO_MANIFEST_DIR").unwrap();
     let lima_lib_dir = PathBuf::from(&manifest_dir).join("..");
+    let lib_path = lima_lib_dir.join("liblima.a");
+
+    // Check if the library exists before trying to link
+    if !lib_path.exists() {
+        println!("cargo:warning=liblima.a not found. Run 'make c-archive' in the Lima root directory.");
+        println!("cargo:warning=For testing without the C library, tests will use the mock implementation.");
+        // Don't fail the build - tests will use mock automatically
+        return;
+    }
 
     // Tell cargo to look for the static library in the parent directory
     println!("cargo:rustc-link-search=native={}", lima_lib_dir.display());

@@ -18,7 +18,14 @@ thiserror = "2.0"
 # bindgen = "0.70"
 
 [dev-dependencies]
-# For examples and tests
+# For tests
+tempfile = "3.13"
+
+[features]
+# Default: use mock implementation (for development and testing without C library)
+default = []
+# Link to real C library (requires liblima.a to be built with 'make c-archive')
+c-library = []
 
 [lib]
 name = "lima"
