@@ -35,6 +35,8 @@ fn main() {
     {
         println!("cargo:rustc-link-lib=framework=CoreFoundation");
         println!("cargo:rustc-link-lib=framework=Security");
+        // Go runtime uses res_9_* functions for DNS resolution
+        println!("cargo:rustc-link-lib=dylib=resolv");
     }
 
     // Link required C++ stdlib for Go runtime
