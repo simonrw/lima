@@ -1,0 +1,40 @@
+[package]
+name = "lima"
+version = "0.1.0"
+edition = "2021"
+authors = ["Lima Contributors"]
+description = "Idiomatic Rust bindings for Lima VM"
+license = "Apache-2.0"
+repository = "https://github.com/lima-vm/lima"
+keywords = ["lima", "vm", "container", "ffi"]
+categories = ["api-bindings", "os"]
+
+[dependencies]
+libc = "0.2"
+thiserror = "2.0"
+
+[build-dependencies]
+# Uncomment when using bindgen
+# bindgen = "0.70"
+
+[dev-dependencies]
+# For tests
+tempfile = "3.13"
+
+[features]
+# Default: use mock implementation (for development and testing without C library)
+default = []
+# Link to real C library (requires liblima.a to be built with 'make c-archive')
+c-library = []
+
+[lib]
+name = "lima"
+path = "src/lib.rs"
+
+[[example]]
+name = "basic"
+path = "examples/basic.rs"
+
+[[example]]
+name = "manage_multiple"
+path = "examples/manage_multiple.rs"
