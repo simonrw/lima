@@ -194,6 +194,17 @@ CONFIG_GUESTAGENT_ARCH_RISCV64=y
 CONFIG_GUESTAGENT_ARCH_S390X=y
 CONFIG_GUESTAGENT_COMPRESS=y
 
+.PHONY: c-archive
+c-archive: liblima.a
+
+liblima.a: exports.go
+	go build -buildmode=c-archive -o $@ $<
+
+.PHONY: format
+format:
+	go fmt exports.go
+
+
 ################################################################################
 .PHONY: binaries
 binaries: limactl helpers limactl-plugins guestagents \
