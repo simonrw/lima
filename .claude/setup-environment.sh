@@ -11,16 +11,54 @@ if [ "${CLAUDE_CODE_REMOTE:-}" != "true" ]; then
     exit 1
 fi
 
-# Lima cannot run as root - re-execute as the claude user if we're root
+# Handle root execution - install wrappers as root, then re-execute as claude user
+TARGET_USER="claude"
 if [ "$(id -u)" = "0" ]; then
-    TARGET_USER="claude"
-    if id "$TARGET_USER" &>/dev/null; then
-        echo "Re-executing as $TARGET_USER user (Lima cannot run as root)..."
-        exec su -s /bin/bash "$TARGET_USER" -c "CLAUDE_CODE_REMOTE='$CLAUDE_CODE_REMOTE' '$0' $*"
-    else
+    if ! id "$TARGET_USER" &>/dev/null; then
         echo "Error: Cannot run as root and $TARGET_USER user does not exist."
         exit 1
     fi
+
+    # Install wrapper scripts as root (needs write access to /usr/local/bin)
+    install_root_wrappers() {
+        local wrapper_dir="/usr/local/bin"
+        local lima_bin_dir="/home/$TARGET_USER/.local/bin"
+
+        echo "Installing wrapper scripts to $wrapper_dir..."
+
+        # List of lima binaries to wrap
+        local binaries=("limactl" "lima" "apptainer" "docker" "kubectl" "nerdctl" "podman")
+
+        for bin in "${binaries[@]}"; do
+            local real_bin="$lima_bin_dir/$bin"
+            local wrapper="$wrapper_dir/$bin"
+
+            # Create wrapper that will delegate to the real binary as claude user
+            cat > "$wrapper" << 'WRAPPER_START'
+#!/bin/bash
+# Wrapper to run BINARY as USER (lima cannot run as root)
+WRAPPER_START
+            cat >> "$wrapper" << WRAPPER_END
+REAL_BIN="$real_bin"
+TARGET_USER="$TARGET_USER"
+WRAPPER_END
+            cat >> "$wrapper" << 'WRAPPER_BODY'
+if [ "$(id -u)" = "0" ]; then
+    # Use printf %q to properly escape arguments for su -c
+    exec su -s /bin/bash "$TARGET_USER" -c "$REAL_BIN $(printf '%q ' "$@")"
+else
+    exec "$REAL_BIN" "$@"
+fi
+WRAPPER_BODY
+            chmod +x "$wrapper"
+            echo "  Created wrapper: $bin"
+        done
+    }
+
+    install_root_wrappers
+
+    echo "Re-executing as $TARGET_USER user to install Lima..."
+    exec su -s /bin/bash "$TARGET_USER" -c "CLAUDE_CODE_REMOTE='$CLAUDE_CODE_REMOTE' '$0' $*"
 fi
 
 # Configuration
