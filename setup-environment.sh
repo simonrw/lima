@@ -4,6 +4,13 @@
 
 set -euo pipefail
 
+# This script is intended only for the Claude Code cloud environment
+if [ "${CLAUDE_CODE_REMOTE:-}" != "true" ]; then
+    echo "Error: This setup script is intended for the Claude Code cloud environment only."
+    echo "Set CLAUDE_CODE_REMOTE=true to override this check."
+    exit 1
+fi
+
 # Configuration
 INSTALL_DIR="${LIMA_INSTALL_DIR:-$HOME/.local}"
 LIMA_REPO="lima-vm/lima"
