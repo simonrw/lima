@@ -11,6 +11,18 @@ if [ "${CLAUDE_CODE_REMOTE:-}" != "true" ]; then
     exit 1
 fi
 
+# Lima cannot run as root - re-execute as the claude user if we're root
+if [ "$(id -u)" = "0" ]; then
+    TARGET_USER="claude"
+    if id "$TARGET_USER" &>/dev/null; then
+        echo "Re-executing as $TARGET_USER user (Lima cannot run as root)..."
+        exec su -s /bin/bash "$TARGET_USER" -c "CLAUDE_CODE_REMOTE='$CLAUDE_CODE_REMOTE' '$0' $*"
+    else
+        echo "Error: Cannot run as root and $TARGET_USER user does not exist."
+        exit 1
+    fi
+fi
+
 # Configuration
 INSTALL_DIR="${LIMA_INSTALL_DIR:-$HOME/.local}"
 LIMA_REPO="lima-vm/lima"
