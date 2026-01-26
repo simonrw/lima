@@ -122,6 +122,20 @@ extern "C" {
     /// `handle` must be a valid instance handle.
     pub fn LimaStart(handle: c_int) -> c_int;
 
+    /// Starts the instance with an optional custom guest agent path.
+    ///
+    /// # Arguments
+    /// * `handle` - Instance handle
+    /// * `guest_agent_path` - Path to guest agent binary (null-terminated string or NULL)
+    ///
+    /// # Returns
+    /// LIMA_OK on success, or a negative error code on failure.
+    ///
+    /// # Safety
+    /// `handle` must be a valid instance handle.
+    /// `guest_agent_path` must be NULL or a valid null-terminated string.
+    pub fn LimaStartWithGuestAgent(handle: c_int, guest_agent_path: *const c_char) -> c_int;
+
     /// Stops the instance.
     ///
     /// # Arguments
@@ -239,7 +253,10 @@ extern "C" {
     /// # Safety
     /// `template_name` must be a valid null-terminated string.
     /// `template_base_path` must be NULL or a valid null-terminated string.
-    pub fn LimaNewFromTemplateWithPath(template_name: *const c_char, template_base_path: *const c_char) -> c_int;
+    pub fn LimaNewFromTemplateWithPath(
+        template_name: *const c_char,
+        template_base_path: *const c_char,
+    ) -> c_int;
 
     /// Re-inspects the instance to update its status.
     ///

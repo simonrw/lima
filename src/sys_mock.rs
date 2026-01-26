@@ -137,9 +137,7 @@ pub unsafe extern "C" fn LimaPrepare(handle: c_int) -> c_int {
         if state.instances.contains_key(&handle) {
             LimaError::LIMA_OK as c_int
         } else {
-            state
-                .errors
-                .insert(handle, "invalid handle".to_string());
+            state.errors.insert(handle, "invalid handle".to_string());
             LimaError::LIMA_ERR_INVALID_HANDLE as c_int
         }
     })
@@ -182,9 +180,7 @@ pub unsafe extern "C" fn LimaStart(handle: c_int) -> c_int {
             instance.status = LimaStatus::LIMA_STATUS_RUNNING;
             LimaError::LIMA_OK as c_int
         } else {
-            state
-                .errors
-                .insert(handle, "invalid handle".to_string());
+            state.errors.insert(handle, "invalid handle".to_string());
             LimaError::LIMA_ERR_INVALID_HANDLE as c_int
         }
     })
@@ -197,9 +193,7 @@ pub unsafe extern "C" fn LimaStop(handle: c_int, _force: c_int) -> c_int {
             instance.status = LimaStatus::LIMA_STATUS_STOPPED;
             LimaError::LIMA_OK as c_int
         } else {
-            state
-                .errors
-                .insert(handle, "invalid handle".to_string());
+            state.errors.insert(handle, "invalid handle".to_string());
             LimaError::LIMA_ERR_INVALID_HANDLE as c_int
         }
     })
@@ -269,9 +263,7 @@ pub unsafe extern "C" fn LimaGetInfo(handle: c_int, info: *mut LimaInstanceInfo)
             (*info).ssh_local_port = instance.ssh_port;
             LimaError::LIMA_OK as c_int
         } else {
-            state
-                .errors
-                .insert(handle, "invalid handle".to_string());
+            state.errors.insert(handle, "invalid handle".to_string());
             LimaError::LIMA_ERR_INVALID_HANDLE as c_int
         }
     })
@@ -361,9 +353,7 @@ pub unsafe extern "C" fn LimaRefresh(handle: c_int) -> c_int {
             // For mock, we just return success
             LimaError::LIMA_OK as c_int
         } else {
-            state
-                .errors
-                .insert(handle, "invalid handle".to_string());
+            state.errors.insert(handle, "invalid handle".to_string());
             LimaError::LIMA_ERR_INVALID_HANDLE as c_int
         }
     })

@@ -6,7 +6,9 @@
 //! - Start and stop instances
 //! - Query instance status and information
 
-use lima::{Instance, Result, Status};
+use std::path::Path;
+
+use lima::{find_guest_agent, Error, Instance, Result, Status};
 
 fn main() -> Result<()> {
     println!("=== Lima Rust Bindings Example ===\n");
@@ -33,9 +35,18 @@ fn main() -> Result<()> {
     let instance_name = "default";
     println!("Inspecting instance '{}':", instance_name);
 
+    // Find guest agent for Linux-aarch64 (common for Apple Silicon Macs)
+    // This is needed when running from non-standard locations
+    let guest_agent = find_guest_agent("Linux", "aarch64");
+    let Some(path) = guest_agent else {
+        return Err(Error::Internal("Failed to find guest agent".to_string()));
+    };
+
+    println!("Found guest agent at: {}\n", path.display());
+
     match Instance::inspect(instance_name) {
         Ok(instance) => {
-            demonstrate_instance_operations(&instance)?;
+            demonstrate_instance_operations(&instance, &path)?;
         }
         Err(e) => {
             println!("  Instance not found: {}", e);
@@ -45,7 +56,7 @@ fn main() -> Result<()> {
             match Instance::from_template("default") {
                 Ok(instance) => {
                     println!("  Instance created successfully!");
-                    demonstrate_instance_operations(&instance)?;
+                    demonstrate_instance_operations(&instance, &path)?;
                 }
                 Err(e) => {
                     eprintln!("  Failed to create instance: {}", e);
@@ -57,7 +68,7 @@ fn main() -> Result<()> {
     Ok(())
 }
 
-fn demonstrate_instance_operations(instance: &Instance) -> Result<()> {
+fn demonstrate_instance_operations(instance: &Instance, guest_agent_path: &Path) -> Result<()> {
     // Get basic information
     let name = instance.name()?;
     let status = instance.status();
@@ -97,7 +108,7 @@ fn demonstrate_instance_operations(instance: &Instance) -> Result<()> {
 
             // Uncomment to attempt starting:
             println!("  Starting...");
-            match instance.start() {
+            match instance.start_with_guest_agent(guest_agent_path.display().to_string()) {
                 Ok(_) => {
                     println!("  Instance started successfully!");
                     instance.refresh()?;

@@ -7,7 +7,9 @@ fn main() {
 
     if !use_c_library {
         println!("cargo:warning=Using mock Lima implementation (no C library required)");
-        println!("cargo:warning=To use the real C library, build with: cargo build --features c-library");
+        println!(
+            "cargo:warning=To use the real C library, build with: cargo build --features c-library"
+        );
         return;
     }
 

@@ -120,7 +120,7 @@ mod sys;
 
 // Re-export public API
 pub use error::{Error, Result};
-pub use instance::{Instance, InstanceInfo};
+pub use instance::{find_guest_agent, Instance, InstanceInfo};
 pub use status::Status;
 
 #[cfg(test)]

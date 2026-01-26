@@ -204,13 +204,28 @@ func LimaInspect(name *C.char) C.int {
 //
 //export LimaStart
 func LimaStart(handle C.int) C.int {
+	return LimaStartWithGuestAgent(handle, nil)
+}
+
+// LimaStartWithGuestAgent starts the instance with an optional custom guest agent path.
+// If guestAgentPath is NULL, the default guest agent lookup is used.
+// Returns LIMA_OK on success, or a negative error code on failure.
+//
+//export LimaStartWithGuestAgent
+func LimaStartWithGuestAgent(handle C.int, guestAgentPath *C.char) C.int {
 	inst := getInstance(handle)
 	if inst == nil {
 		return C.int(C.LIMA_ERR_INVALID_HANDLE)
 	}
 
 	ctx := context.Background()
-	err := instance.Start(ctx, inst.internal, false, false)
+
+	var goGuestAgent string
+	if guestAgentPath != nil {
+		goGuestAgent = C.GoString(guestAgentPath)
+	}
+
+	err := instance.StartWithPaths(ctx, inst.internal, false, false, "", goGuestAgent)
 	if err != nil {
 		setError(handle, err)
 		return C.int(C.LIMA_ERR_START_FAILED)

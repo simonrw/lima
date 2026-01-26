@@ -2,6 +2,7 @@
 
 use libc::c_int;
 use std::ffi::{CStr, CString};
+use std::path::PathBuf;
 use std::ptr;
 
 use crate::error::{Error, Result};
@@ -250,6 +251,38 @@ impl Instance {
         Ok(())
     }
 
+    /// Starts the instance with a custom guest agent binary path.
+    ///
+    /// This is useful when running from a non-standard location where Lima
+    /// cannot automatically find the guest agent binaries.
+    ///
+    /// # Arguments
+    /// * `guest_agent_path` - Path to the guest agent binary (e.g., `/opt/homebrew/share/lima/lima-guestagent.Linux-aarch64.gz`)
+    ///
+    /// # Returns
+    /// `Ok(())` on success, or an error if starting fails.
+    ///
+    /// # Examples
+    ///
+    /// ```no_run
+    /// use lima::Instance;
+    ///
+    /// let instance = Instance::inspect("my-vm")?;
+    /// instance.start_with_guest_agent("/opt/homebrew/share/lima/lima-guestagent.Linux-aarch64.gz")?;
+    /// # Ok::<(), lima::Error>(())
+    /// ```
+    pub fn start_with_guest_agent(&self, guest_agent_path: impl AsRef<str>) -> Result<()> {
+        let c_path = CString::new(guest_agent_path.as_ref())?;
+        let result = unsafe { sys::LimaStartWithGuestAgent(self.handle, c_path.as_ptr()) };
+
+        if !Error::is_ok(result) {
+            let error_msg = Self::get_last_error(self.handle);
+            return Err(Error::from_code(result, error_msg));
+        }
+
+        Ok(())
+    }
+
     /// Stops the instance gracefully.
     ///
     /// # Arguments
@@ -432,3 +465,52 @@ unsafe impl Send for Instance {}
 
 // Instance is Sync because all operations go through the thread-safe C API
 unsafe impl Sync for Instance {}
+
+/// Finds the guest agent binary for the given OS and architecture.
+///
+/// This searches standard installation paths for the guest agent binary.
+/// The binary name follows the pattern `lima-guestagent.{OS}-{arch}` or
+/// `lima-guestagent.{OS}-{arch}.gz`.
+///
+/// # Arguments
+/// * `os` - The target OS (e.g., "Linux")
+/// * `arch` - The target architecture (e.g., "aarch64", "x86_64")
+///
+/// # Returns
+/// The path to the guest agent binary if found, or `None` if not found.
+///
+/// # Examples
+///
+/// ```no_run
+/// use lima::find_guest_agent;
+///
+/// if let Some(path) = find_guest_agent("Linux", "aarch64") {
+///     println!("Found guest agent at: {}", path.display());
+/// }
+/// ```
+pub fn find_guest_agent(os: &str, arch: &str) -> Option<PathBuf> {
+    let standard_paths = [
+        "/opt/homebrew/share/lima", // Homebrew on Apple Silicon
+        "/usr/local/share/lima",    // Homebrew on Intel Macs, standard Linux
+        "/usr/share/lima",          // Some Linux distributions
+    ];
+
+    let basename = format!("lima-guestagent.{}-{}", os, arch);
+    let compressed = format!("{}.gz", basename);
+
+    for dir in &standard_paths {
+        // Check for compressed version first (preferred)
+        let compressed_path = PathBuf::from(dir).join(&compressed);
+        if compressed_path.exists() {
+            return Some(compressed_path);
+        }
+
+        // Check for uncompressed version
+        let uncompressed_path = PathBuf::from(dir).join(&basename);
+        if uncompressed_path.exists() {
+            return Some(uncompressed_path);
+        }
+    }
+
+    None
+}

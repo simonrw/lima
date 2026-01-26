@@ -6,7 +6,7 @@
 //! - Status monitoring
 //! - Parallel operations
 
-use lima::{Instance, Result};
+use lima::{find_guest_agent, Instance, Result};
 use std::collections::HashMap;
 
 fn main() -> Result<()> {
@@ -69,13 +69,25 @@ fn main() -> Result<()> {
         println!("  - {}", name);
     }
 
-    // Example: Start all stopped instances (commented out for safety)
-    /*
+    // Example: Start all stopped instances
     println!("\n=== Starting all stopped instances ===\n");
+
+    // Find guest agent for Linux-aarch64 (common for Apple Silicon Macs)
+    // This is needed when running from non-standard locations
+    let guest_agent = find_guest_agent("Linux", "aarch64");
+    if let Some(ref path) = guest_agent {
+        println!("Found guest agent at: {}\n", path.display());
+    }
+
     for (name, instance) in &instances {
         if instance.status().is_stopped() {
             println!("Starting '{}'...", name);
-            match instance.start() {
+            let result = if let Some(ref path) = guest_agent {
+                instance.start_with_guest_agent(path.to_str().unwrap())
+            } else {
+                instance.start()
+            };
+            match result {
                 Ok(_) => {
                     instance.refresh()?;
                     println!("  ✓ Started successfully");
@@ -86,7 +98,6 @@ fn main() -> Result<()> {
             }
         }
     }
-    */
 
     Ok(())
 }
