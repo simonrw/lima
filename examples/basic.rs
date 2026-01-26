@@ -88,31 +88,33 @@ fn demonstrate_instance_operations(instance: &Instance) -> Result<()> {
     println!("  Is healthy: {}", status.is_healthy());
 
     // Demonstrate lifecycle operations
+    // Note: Starting requires guest agent binaries to be installed
+    // (e.g., via `brew install lima` or building with `make native`)
     match status {
         Status::Stopped => {
-            println!("\n  Instance is stopped. Starting...");
+            println!("\n  Instance is stopped.");
+            println!("  To start: ensure guest agent is installed (brew install lima)");
+
+            // Uncomment to attempt starting:
+            println!("  Starting...");
             match instance.start() {
                 Ok(_) => {
                     println!("  Instance started successfully!");
-
-                    // Refresh to get updated status
                     instance.refresh()?;
                     println!("  New status: {}", instance.status());
                 }
-                Err(e) => {
-                    eprintln!("  Failed to start instance: {}", e);
-                }
+                Err(e) => eprintln!("  Failed to start: {}", e),
             }
         }
         Status::Running => {
             println!("\n  Instance is running.");
 
             // Uncomment to demonstrate stopping:
-            // println!("  Stopping instance (gracefully)...");
-            // match instance.stop(false) {
-            //     Ok(_) => println!("  Instance stopped successfully!"),
-            //     Err(e) => eprintln!("  Failed to stop instance: {}", e),
-            // }
+            println!("  Stopping instance (gracefully)...");
+            match instance.stop(false) {
+                Ok(_) => println!("  Instance stopped successfully!"),
+                Err(e) => eprintln!("  Failed to stop instance: {}", e),
+            }
         }
         _ => {
             println!("\n  Instance is in state: {}", status);

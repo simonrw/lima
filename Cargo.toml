@@ -38,3 +38,9 @@ path = "examples/basic.rs"
 [[example]]
 name = "manage_multiple"
 path = "examples/manage_multiple.rs"
+
+[profile.dev]
+# Use packed debug info to include symbols from static libraries
+split-debuginfo = "packed"
+# Full debug info for better debugging experience
+debug = 2

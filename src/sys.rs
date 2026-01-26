@@ -227,6 +227,20 @@ extern "C" {
     /// `template_name` must be a valid null-terminated string.
     pub fn LimaNewFromTemplate(template_name: *const c_char) -> c_int;
 
+    /// Creates a new instance from a template name with an optional template base path.
+    ///
+    /// # Arguments
+    /// * `template_name` - Template name (null-terminated string)
+    /// * `template_base_path` - Optional template base path (null-terminated string or NULL)
+    ///
+    /// # Returns
+    /// A handle on success, or a negative error code on failure.
+    ///
+    /// # Safety
+    /// `template_name` must be a valid null-terminated string.
+    /// `template_base_path` must be NULL or a valid null-terminated string.
+    pub fn LimaNewFromTemplateWithPath(template_name: *const c_char, template_base_path: *const c_char) -> c_int;
+
     /// Re-inspects the instance to update its status.
     ///
     /// # Returns
@@ -235,4 +249,14 @@ extern "C" {
     /// # Safety
     /// `handle` must be a valid instance handle.
     pub fn LimaRefresh(handle: c_int) -> c_int;
+
+    /// Returns the first valid template path using Lima's template discovery logic.
+    ///
+    /// # Returns
+    /// A string containing the template path that must be freed with `LimaFreeString`,
+    /// or NULL if no valid path is found.
+    ///
+    /// # Safety
+    /// The returned string must be freed with `LimaFreeString` if non-NULL.
+    pub fn LimaGetTemplatesPath() -> *mut c_char;
 }

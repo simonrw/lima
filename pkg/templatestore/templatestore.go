@@ -42,6 +42,12 @@ func templatesPaths() ([]string, error) {
 	return res, nil
 }
 
+// TemplatesPaths returns the list of template directories.
+// Exported for use by FFI bindings.
+func TemplatesPaths() ([]string, error) {
+	return templatesPaths()
+}
+
 // Read searches for template `name` in all template directories and returns the
 // contents of the first one found. Template names cannot contain the substring ".."
 // to make sure they don't reference files outside the template directories. We are

@@ -40,6 +40,8 @@ import "C"
 
 import (
 	"context"
+	"os"
+	"strings"
 	"sync"
 	"unsafe"
 
@@ -47,6 +49,7 @@ import (
 	"github.com/lima-vm/lima/v2/pkg/limatmpl"
 	"github.com/lima-vm/lima/v2/pkg/limatype"
 	"github.com/lima-vm/lima/v2/pkg/store"
+	"github.com/lima-vm/lima/v2/pkg/templatestore"
 )
 
 // Handle type for instance references
@@ -388,10 +391,22 @@ func LimaFreeString(s *C.char) {
 }
 
 // LimaNewFromTemplate creates a new instance from a template name.
+// If templateBasePath is non-NULL, it will be used as the template search path,
+// overriding LIMA_TEMPLATES_PATH. This allows Rust bindings to pass the discovered
+// template path directly, bypassing Go's environment variable caching issues.
 // Returns a handle on success, or a negative error code on failure.
 //
 //export LimaNewFromTemplate
 func LimaNewFromTemplate(templateName *C.char) C.int {
+	return LimaNewFromTemplateWithPath(templateName, nil)
+}
+
+// LimaNewFromTemplateWithPath creates a new instance from a template name,
+// using the specified template base path if provided.
+// Returns a handle on success, or a negative error code on failure.
+//
+//export LimaNewFromTemplateWithPath
+func LimaNewFromTemplateWithPath(templateName *C.char, templateBasePath *C.char) C.int {
 	instances.mu.Lock()
 	initInstances()
 	id := instances.next
@@ -401,8 +416,48 @@ func LimaNewFromTemplate(templateName *C.char) C.int {
 	ctx := context.Background()
 	goTemplateName := C.GoString(templateName)
 
-	tmpl := &limatmpl.Template{Name: goTemplateName}
-	inst, err := instance.Create(ctx, tmpl.Name, tmpl.Bytes, false)
+	// If a template base path was provided, temporarily set LIMA_TEMPLATES_PATH
+	var origEnv string
+	var hadEnv bool
+	if templateBasePath != nil {
+		goTemplatePath := C.GoString(templateBasePath)
+		origEnv, hadEnv = os.LookupEnv("LIMA_TEMPLATES_PATH")
+		os.Setenv("LIMA_TEMPLATES_PATH", goTemplatePath)
+		defer func() {
+			if hadEnv {
+				os.Setenv("LIMA_TEMPLATES_PATH", origEnv)
+			} else {
+				os.Unsetenv("LIMA_TEMPLATES_PATH")
+			}
+		}()
+	}
+
+	// Normalize template name to ensure "template:" prefix
+	locator := goTemplateName
+	if !strings.HasPrefix(locator, "template:") {
+		locator = "template:" + locator
+	}
+
+	// Load the template bytes
+	tmpl, err := limatmpl.Read(ctx, "", locator)
+	if err != nil {
+		setError(0, err)
+		return C.int(C.LIMA_ERR_FAILED_TO_CREATE)
+	}
+
+	// Embed all base templates and scripts (resolves inheritance)
+	if err := tmpl.Embed(ctx, true, true); err != nil {
+		setError(0, err)
+		return C.int(C.LIMA_ERR_FAILED_TO_CREATE)
+	}
+
+	// Use template name from loaded template, fallback to input name
+	instName := tmpl.Name
+	if instName == "" {
+		instName = goTemplateName
+	}
+
+	inst, err := instance.Create(ctx, instName, tmpl.Bytes, false)
 	if err != nil {
 		setError(0, err)
 		return C.int(C.LIMA_ERR_FAILED_TO_CREATE)
@@ -437,6 +492,50 @@ func LimaRefresh(handle C.int) C.int {
 	instances.mu.Unlock()
 
 	return C.int(C.LIMA_OK)
+}
+
+// LimaGetTemplatesPath returns the first valid template path that exists
+// and contains templates, using Lima's template discovery logic.
+// Returns NULL if no valid path is found.
+// Caller must free the returned string.
+//
+//export LimaGetTemplatesPath
+func LimaGetTemplatesPath() *C.char {
+	// Use templatestore package to access template paths
+	// This uses the same logic as the Lima CLI
+	paths, err := templatestore.TemplatesPaths()
+	if err != nil {
+		return nil
+	}
+
+	// Find the first path that actually exists and contains files
+	for _, path := range paths {
+		if ents, readErr := os.ReadDir(path); readErr == nil && len(ents) > 0 {
+			return C.CString(path)
+		}
+	}
+
+	// When running as a C archive, usrlocal.ShareLima() can't find the executable,
+	// so check standard installation paths manually as a fallback
+	standardPaths := []string{
+		"/opt/homebrew/share/lima/templates", // Homebrew on Apple Silicon
+		"/usr/local/share/lima/templates",    // Homebrew on Intel Macs, standard Linux
+		"/usr/share/lima/templates",          // Some Linux distributions
+	}
+
+	for _, path := range standardPaths {
+		if ents, readErr := os.ReadDir(path); readErr == nil && len(ents) > 0 {
+			return C.CString(path)
+		}
+	}
+
+	// If no path exists with templates, return the first path from Lima's discovery
+	// (will be created if user creates templates)
+	if len(paths) > 0 {
+		return C.CString(paths[0])
+	}
+
+	return nil
 }
 
 func main() {}

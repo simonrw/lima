@@ -57,7 +57,8 @@
 //! ```no_run
 //! use lima::Instance;
 //!
-//! // Create from a template
+//! // Create from a template - templates are automatically discovered
+//! // at standard installation paths (/opt/homebrew/share/lima/templates, etc.)
 //! let instance = Instance::from_template("default")?;
 //! instance.start()?;
 //!
@@ -67,6 +68,11 @@
 //! instance.start()?;
 //! # Ok::<(), lima::Error>(())
 //! ```
+//!
+//! **Note:** Template discovery is automatic. The library searches standard
+//! installation paths and sets `LIMA_TEMPLATES_PATH` if needed. You can
+//! override this by setting `LIMA_TEMPLATES_PATH` before calling any Lima
+//! functions.
 //!
 //! ## Error Handling
 //!
@@ -99,6 +105,7 @@
 #![deny(unsafe_op_in_unsafe_fn)]
 
 mod error;
+mod init;
 mod instance;
 mod status;
 

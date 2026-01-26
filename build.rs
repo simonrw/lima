@@ -35,6 +35,10 @@ fn main() {
     {
         println!("cargo:rustc-link-lib=framework=CoreFoundation");
         println!("cargo:rustc-link-lib=framework=Security");
+        // VZ driver requires Virtualization.framework
+        println!("cargo:rustc-link-lib=framework=Virtualization");
+        // VZ driver GUI requires AppKit
+        println!("cargo:rustc-link-lib=framework=AppKit");
         // Go runtime uses res_9_* functions for DNS resolution
         println!("cargo:rustc-link-lib=dylib=resolv");
     }

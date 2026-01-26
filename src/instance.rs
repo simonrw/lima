@@ -75,6 +75,8 @@ impl Instance {
     /// # Ok::<(), lima::Error>(())
     /// ```
     pub fn new(name: &str, config: &[u8]) -> Result<Self> {
+        crate::init::ensure_initialized();
+
         let c_name = CString::new(name)?;
         let config_ptr = config.as_ptr() as *const i8;
         let config_len = config.len() as c_int;
@@ -106,8 +108,19 @@ impl Instance {
     /// # Ok::<(), lima::Error>(())
     /// ```
     pub fn from_template(template_name: &str) -> Result<Self> {
+        crate::init::ensure_initialized();
+
         let c_template = CString::new(template_name)?;
-        let handle = unsafe { sys::LimaNewFromTemplate(c_template.as_ptr()) };
+
+        // Get the discovered template path and pass it to Go
+        let template_path = crate::init::get_template_path();
+        let handle = if let Some(path) = template_path {
+            let c_path = CString::new(path)?;
+            unsafe { sys::LimaNewFromTemplateWithPath(c_template.as_ptr(), c_path.as_ptr()) }
+        } else {
+            // No template path discovered (user set LIMA_TEMPLATES_PATH), use default function
+            unsafe { sys::LimaNewFromTemplate(c_template.as_ptr()) }
+        };
 
         if handle < 0 {
             let error_msg = Self::get_last_error(0);
@@ -135,6 +148,8 @@ impl Instance {
     /// # Ok::<(), lima::Error>(())
     /// ```
     pub fn inspect(name: &str) -> Result<Self> {
+        crate::init::ensure_initialized();
+
         let c_name = CString::new(name)?;
         let handle = unsafe { sys::LimaInspect(c_name.as_ptr()) };
 
@@ -163,6 +178,8 @@ impl Instance {
     /// # Ok::<(), lima::Error>(())
     /// ```
     pub fn list() -> Result<Vec<String>> {
+        crate::init::ensure_initialized();
+
         let list_ptr = unsafe { sys::LimaList() };
         if list_ptr.is_null() {
             let error_msg = Self::get_last_error(0);
